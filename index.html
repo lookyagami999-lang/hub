@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+ <html lang="th">
+ <head>
+   <meta charset="UTF-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+   <title>ระบบรับคำขอต่อใบอนุญาต - เทศบาลตำบลม่วงน้อย</title>
+   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-app-compat.js"></script>
+   <script src="https://www.gstatic.com/firebasejs/10.7.0/firebase-database-compat.js"></script>
+   <style>
+     * {
+       margin: 0;
+       padding: 0;
+       box-sizing: border-box;
+       font-family: "Sarabun", "Segoe UI", sans-serif;
+     }
+     :root {
+       --primary: #0d9488;
+       --light: #f0fdf4;
+       --gray: #64748b;
+       --border: #cbd5e1;
+     }
+     body {
+       background: #f8fafc;
+       min-height: 100vh;
+       padding-bottom: 50px;
+     }
+     .top-header {
+       background: linear-gradient(135deg, var(--primary), #14b8a6);
+       color: white;
+       padding: 25px 20px;
+       text-align: center;
+     }
+     .top-header h1 { font-size: 22px; margin-bottom: 5px; }
+     .tabs {
+       display: flex;
+       background: white;
+       box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+       position: sticky;
+       top: 0;
+       z-index: 99;
+       flex-wrap: wrap;
+     }
+     .tab {
+       flex: 1;
+       min-width: 120px;
+       padding: 14px 10px;
+       text-align: center;
+       cursor: pointer;
+       font-weight: 500;
+       color: var(--gray);
+       border-bottom: 3px solid transparent;
+       transition: 0.25s;
+       font-size: 14px;
+     }
+     .tab:hover { background: var(--light); }
+     .tab.active {
+       color: var(--primary);
+       border-bottom-color: var(--primary);
+       background: var(--light);
+     }
+     .container {
+       max-width: 800px;
+       margin: 0 auto;
+       padding: 25px 20px;
+     }
+     .tab-content {
+       display: none;
+       animation: fadeIn 0.3s ease;
+     }
+     .tab-content.active { display: block; }
+     @keyframes fadeIn {
+       from { opacity: 0; transform: translateY(5px); }
+       to { opacity: 1; transform: translateY(0); }
+     }
+     .card {
+       background: white;
+       border-radius: 10px;
+       padding: 25px;
+       box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+       margin-bottom: 20px;
+     }
+     .card h2 {
+       font-size: 18px;
+       margin-bottom: 20px;
+       color: #1e293b;
+       border-bottom: 2px solid var(--light);
+       padding-bottom: 10px;
+       display: flex;
+       align-items: center;
+       gap: 8px;
+     }
+     .note {
+       background: #fef3c7;
+       border-left: 4px solid #f59e0b;
+       padding: 12px 15px;
+       margin-bottom: 20px;
+       font-size: 14px;
+       color: #92400e;
+     }
+     .success-box {
+       background: #dcfce7;
+       border-left: 4px solid #16a34a;
+       padding: 25px;
+       text-align: center;
+       display: none;
+       border-radius: 8px;
+     }
+     .success-box.show { display: block; }
+     .form-grid {
+       display: grid;
+       grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+       gap: 15px;
+     }
+     .form-full { grid-column: 1 / -1; }
+     label {
+       display: block;
+       font-size: 14px;
+       color: #475569;
+       margin-bottom: 6px;
+       font-weight: 500;
+     }
+     input, select, textarea {
+       width: 100%;
+       padding: 11px 13px;
+       border: 1px solid var(--border);
+       border-radius: 5px;
+       font-size: 14px;
+     }
+     input:focus, select:focus, textarea:focus {
+       outline: none;
+       border-color: var(--primary);
+       box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.1);
+     }
+     button {
+       padding: 12px 24px;
+       border: none;
+       border-radius: 5px;
+       font-size: 15px;
+       cursor: pointer;
+       font-weight: 500;
+       transition: 0.2s;
+     }
+     .btn-primary {
+       background: var(--primary);
+       color: white;
+     }
+     .btn-primary:hover { background: #0f766e; }
+     .btn-secondary {
+       background: #e5e7eb;
+       color: #374151;
+     }
+     .btn-secondary:hover { background: #d1d5db; }
+     .btn-print {
+       background: #3b82f6;
+       color: white;
+     }
+     .doc-list { list-style: none; margin: 15px 0; }
+     .doc-list li {
+       padding: 8px 0;
+       border-bottom: 1px dashed #eee;
+       font-size: 14px;
+     }
+     .doc-list li::before { content: "📎 "; }
+     table {
+       width: 100%;
+       border-collapse: collapse;
+       margin-top: 15px;
+     }
+     th, td {
+       padding: 12px 10px;
+       text-align: left;
+       border-bottom: 1px solid #e2e8f0;
+       font-size: 14px;
+     }
+     th { background: var(--light); font-weight: 600; }
+     .empty { text-align: center; padding: 40px; color: var(--gray); }
+     .status-pending { color: #d97706; font-weight: 500; }
+     .loading { color: var(--gray); text-align: center; padding: 20px; }
+     footer {
+       text-align: center;
+       padding: 25px 20px;
+       color: var(--gray);
+       font-size: 13px;
+       border-top: 1px solid #eee;
+       margin-top: 30px;
+     }
+     @media print {
+       .tabs, button, .no-print { display: none !important; }
+       .container { max-width: 100%; padding: 0; }
+     }
+   </style>
+ </head>
+ <body>
+   <div class="top-header">
+     <h1>🏛️ เทศบาลตำบลม่วงน้อย</h1>
+     <p>ระบบรับคำขอต่ออายุใบอนุญาตออนไลน์</p>
+   </div>
+   <div class="tabs">
+     <div class="tab active" data-tab="form">📝 ยื่นคำขอ</div>
+     <div class="tab" data-tab="check">🔍 ตรวจสอบสถานะ</div>
+     <div class="tab" data-tab="guide">📖 คู่มือ</div>
+   </div>
+   <div class="container">
+     <div class="tab-content active" id="form">
+       <div class="note">
+         ⚠️ กรุณากรอกข้อมูลให้ครบถ้วนและตรวจสอบความถูกต้องก่อนกดส่งคำขอ
+       </div>
+       <div class="success-box" id="successMsg">
+         <h3>✅ ส่งคำขอสำเร็จ!</h3>
+         <p>รหัสอ้างอิงของท่านคือ: <strong id="refCode"></strong></p>
+         <p style="margin-top:8px; font-size:14px;">กรุณาจดบันทึกรหัสเพื่อตรวจสอบสถานะ</p>
+         <button class="btn-print" style="margin-top:15px;" onclick="window.print()">🖨️ พิมพ์ใบยื่นคำขอ</button>
+         <button class="btn-secondary" style="margin-top:15px; margin-left:8px;" onclick="resetForm()">ส่งคำขอใหม่</button>
+       </div>
+       <div id="formCard">
+         <h2>📋 ข้อมูลผู้ยื่นคำขอ</h2>
+         <div class="form-grid">
+           <div class="form-group">
+             <label>ชื่อ - นามสกุล <span style="color:red;">*</span></label>
+             <input type="text" id="fullName" placeholder="นาย/นาง/นางสาว">
+           </div>
+           <div class="form-group">
+             <label>เลขบัตรประจำตัวประชาชน <span style="color:red;">*</span></label>
+             <input type="text" id="idCard" placeholder="13 หลัก" maxlength="13">
+           </div>
+           <div class="form-group">
+             <label>บ้านเลขที่ หมู่ที่ <span style="color:red;">*</span></label>
+             <input type="text" id="address" placeholder="เลขที่ หมู่ ตำบล อำเภอ">
+           </div>
+           <div class="form-group">
+             <label>เบอร์โทรศัพท์ <span style="color:red;">*</span></label>
+             <input type="tel" id="phone" placeholder="08x-xxx-xxxx">
+           </div>
+           <div class="form-group">
+             <label>อีเมล (ถ้ามี)</label>
+             <input type="email" id="email" placeholder="example@email.com">
+           </div>
+         </div>
+         <h2>📄 ข้อมูลใบอนุญาตเดิม</h2>
+         <div class="form-grid">
+           <div class="form-group">
+             <label>ประเภทใบอนุญาต <span style="color:red;">*</span></label>
+             <select id="licenseType">
+               <option value="">-- เลือกประเภทใบอนุญาต --</option>
+               <option value="ใบอนุญาตจัดตั้งสถานที่จำหน่ายอาหารหรือสะสมอาหาร">ใบอนุญาตจัดตั้งสถานที่จำหน่ายอาหารหรือสะสมอาหาร</option>
+               <option value="ใบอนุญาตจำหน่ายสินค้าในที่หรือทางสาธารณะ">ใบอนุญาตจำหน่ายสินค้าในที่หรือทางสาธารณะ</option>
+               <option value="ใบอนุญาตจัดตลาดเอกชน">ใบอนุญาตจัดตลาดเอกชน</option>
+               <option value="ใบอนุญาตประกอบกิจการที่เป็นอันตราย">ใบอนุญาตประกอบกิจการที่เป็นอันตราย</option>
+               <option value="ใบอนุญาตอื่นๆ">ใบอนุญาตอื่นๆ</option>
+             </select>
+           </div>
+           <div class="form-group">
+             <label>เลขที่ใบอนุญาตเดิม <span style="color:red;">*</span></label>
+             <input type="text" id="oldLicenseNo" placeholder="เช่น มน.001/2566">
+           </div>
+           <div class="form-group">
+             <label>วันที่ออกใบอนุญาตเดิม</label>
+             <input type="date" id="issueDate">
+           </div>
+           <div class="form-group">
+             <label>วันที่หมดอายุใบอนุญาตเดิม <span style="color:red;">*</span></label>
+             <input type="date" id="expireDate">
+           </div>
+           <div class="form-group form-full">
+             <label>ที่ตั้งสถานประกอบการ <span style="color:red;">*</span></label>
+             <input type="text" id="placeAddress" placeholder="บ้านเลขที่ หมู่ที่ ตำบลม่วงน้อย อำเภอ...">
+           </div>
+           <div class="form-group">
+             <label>พื้นที่ประกอบการ (ตารางเมตร)</label>
+             <input type="number" id="area" placeholder="0">
+           </div>
+         </div>
+         <h2>📑 เอกสารแนบที่ต้องเตรียม</h2>
+         <ul class="doc-list">
+           <li>สำเนาบัตรประจำตัวประชาชน และสำเนาทะเบียนบ้าน ผู้ขอต่อใบอนุญาต</li>
+           <li>ใบอนุญาตฉบับเดิม (ตัวจริง)</li>
+           <li>สำเนาเอกสารสิทธิ์ในที่ดิน</li>
+           <li>เอกสารอื่นๆ ตามประเภทใบอนุญาต</li>
+         </ul>
+         <h2>📝 หมายเหตุเพิ่มเติม</h2>
+         <div class="form-grid">
+           <div class="form-group form-full">
+             <textarea id="remarks" rows="4" placeholder="ข้อความอื่นๆ ที่ต้องการแจ้งให้ทราบ (ถ้ามี)"></textarea>
+           </div>
+         </div>
+         <div style="margin-top:25px; text-align:center;">
+           <button class="btn-secondary" onclick="resetForm()">🗑️ ล้างข้อมูล</button>
+           <button class="btn-primary" onclick="submitForm()">✅ ยืนยันและส่งคำขอ</button>
+         </div>
+       </div>
+     </div>
+     <div class="tab-content" id="check">
+       <div class="card">
+         <h2>🔍 ตรวจสอบสถานะคำขอ</h2>
+         <div class="form-grid">
+           <div class="form-group form-full">
+             <label>กรอกรหัสอ้างอิงที่ได้รับ</label>
+             <input type="text" id="searchRef" placeholder="เช่น MN-281126-0001">
+           </div>
+         </div>
+         <button class="btn-primary" onclick="checkStatus()">🔍 ค้นหา</button>
+         <div id="statusResult" style="margin-top:25px; display:none;">
+           <h3 style="font-size:16px; margin-bottom:15px;">📋 ข้อมูลคำขอ</h3>
+           <table>
+             <tr><th width="180">รหัสอ้างอิง</th><td id="resRef"></td></tr>
+             <tr><th>ชื่อผู้ยื่น</th><td id="resName"></td></tr>
+             <tr><th>ประเภทใบอนุญาต</th><td id="resType"></td></tr>
+             <tr><th>เลขที่ใบอนุญาตเดิม</th><td id="resOldNo"></td></tr>
+             <tr><th>วันที่ยื่นคำขอ</th><td id="resDate"></td></tr>
+             <tr><th>สถานะ</th><td id="resStatus"></td></tr>
+           </table>
+         </div>
+       </div>
+       <div class="card">
+         <h2>📋 รายการคำขอล่าสุด</h2>
+         <div id="loadingList" class="loading">⏳ กำลังโหลดข้อมูล...</div>
+         <table id="listTable" style="display:none;">
+           <thead>
+             <tr>
+               <th>รหัสอ้างอิง</th>
+               <th>ชื่อผู้ยื่น</th>
+               <th>ประเภทใบอนุญาต</th>
+               <th>วันที่ยื่น</th>
+               <th>สถานะ</th>
+             </tr>
+           </thead>
+           <tbody id="requestList"></tbody>
+         </table>
+       </div>
+     </div>
+     <div class="tab-content" id="guide">
+       <div class="card">
+         <h2>📖 คู่มือการต่ออายุใบอนุญาต</h2>
+         <h3 style="font-size:15px; margin:20px 0 10px;">📅 กำหนดเวลา</h3>
+         <p style="font-size:14px; line-height:1.8;">ควรยื่นคำขอต่ออายุใบอนุญาตก่อนวันที่ใบอนุญาตหมดอายุ ไม่น้อยกว่า <strong>30 วัน</strong></p>
+         <h3 style="font-size:15px; margin:20px 0 10px;">📂 ขั้นตอนการดำเนินงาน</h3>
+         <ol style="font-size:14px; line-height:2; padding-left:20px;">
+           <li>กรอกข้อมูลในแบบฟอร์มให้ครบถ้วน</li>
+           <li>ตรวจสอบข้อมูลก่อนกดส่งคำขอ</li>
+           <li>จดบันทึกรหัสอ้างอิงเพื่อติดตามสถานะ</li>
+           <li>เจ้าหน้าที่จะตรวจสอบและติดต่อกลับภายใน 3 วันทำการ</li>
+           <li>นำเอกสารตัวจริงมายื่นที่สำนักงานเทศบาลฯ เพื่อลงนามและชำระค่าธรรมเนียม</li>
+           <li>รับใบอนุญาตฉบับใหม่</li>
+         </ol>
+         <h3 style="font-size:15px; margin:20px 0 10px;">📍 ติดต่อสอบถามเพิ่มเติม</h3>
+         <p style="font-size:14px; line-height:1.8;">
+           เทศบาลตำบลม่วงน้อย<br>
+           ที่อยู่: ตำบลม่วงน้อย อำเภอเมืองลำพูน จังหวัดลำพูน<br>
+           เบอร์โทร: 053-xxx-xxxx<br>
+           เวลาทำการ: จันทร์ - ศุกร์ 08:30 - 16:30 น. (เว้นวันหยุดราชการ)
+         </p>
+       </div>
+     </div>
+   </div>
+   <footer>
+     <p>🏛️ เทศบาลตำบลม่วงน้อย — ระบบรับคำขอต่ออายุใบอนุญาตออนไลน์</p>
+     <p style="margin-top:5px; font-size:12px;">ข้อมูลของท่านจะถูกเก็บรักษาเป็นความลับตามพระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562</p>
+   </footer>
+   <script>
+     // ===== 🔧 วาง Firebase Config ของคุณตรงนี้ =====
+     const firebaseConfig = {
+  apiKey: "AIzaSyAx8ruowntpnTtgPxvY5b0C3-ji12zQWJY",
+  authDomain: "muang-noi-license.firebaseapp.com",
+  databaseURL: "https://muang-noi-license-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "muang-noi-license",
+  storageBucket: "muang-noi-license.firebasestorage.app",
+  messagingSenderId: "423430410856",
+  appId: "1:423430410856:web:bb9d2b6b36d54e4b16e1dd",
+  measurementId: "G-CNZPXVM3F6"
+     };
+     // ==================================================
+     // เริ่มต้น Firebase
+     firebase.initializeApp(firebaseConfig);
+     const db = firebase.database();
+     const requestsRef = db.ref('requests');
+     // สลับแท็บ
+     document.querySelectorAll('.tab').forEach(tab => {
+       tab.addEventListener('click', () => {
+         document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+         document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+         tab.classList.add('active');
+         document.getElementById(tab.dataset.tab
